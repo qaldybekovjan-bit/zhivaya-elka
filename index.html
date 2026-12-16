@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Живая ёлка — New Year 2027</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Great+Vibes&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #050a18; font-family: 'Montserrat', sans-serif; color: #fff;
+    }
+
+    #startGate {
+      position: fixed; inset: 0; z-index: 120;
+      background: linear-gradient(180deg, rgba(7,15,34,.55), rgba(4,9,22,.82)), url('/Elka.jpg') center/cover no-repeat;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    }
+    #goBtn {
+      padding: 18px 46px; border-radius: 999px; border: 2px solid #fff2b2;
+      background: linear-gradient(180deg, #ffe785, #e2a41d);
+      color: #1c1202; font-size: 26px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 10px 35px rgba(240, 180, 40, .55);
+      transition: transform .2s;
+    }
+    #goBtn:hover { transform: scale(1.05); }
+    .gate-hint { font-size: 14px; color: #f3e6be; text-shadow: 0 2px 8px rgba(0,0,0,.85); }
+
+    #introScreen {
+      position: fixed; inset: 0; z-index: 100; background: #000;
+      display: none; align-items: center; justify-content: center;
+    }
+    #introVideo { width: 100%; height: 100%; object-fit: cover; }
+    #skipIntroBtn {
+      position: absolute; bottom: 32px; left: 50%; transform: translateX(-50%);
+      padding: 11px 26px; border-radius: 999px; border: 1px solid rgba(255,220,130,.6);
+      background: rgba(10,16,32,.72); color: #ffe7a3; cursor: pointer; font-size: 15px; font-weight: 600;
+    }
+
+    #menuScreen {
+      position: fixed; inset: 0; z-index: 80;
+      background: radial-gradient(circle at center, rgba(12,24,52,.72), rgba(4,9,22,.9)), url('/Elka.jpg') center/cover no-repeat;
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 22px; padding: 24px;
+    }
+    .menu-title {
+      font-size: clamp(42px, 5vw, 68px); font-weight: 800; text-transform: uppercase; letter-spacing: 3px; text-align: center;
+      background: linear-gradient(180deg, #fff6c9 0%, #f5c351 55%, #b87c14 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 24px rgba(255, 196, 54, .45));
+    }
+    .menu-buttons { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+    .btn-main {
+      padding: 16px 34px; border-radius: 999px; border: none; font-size: 18px; font-weight: 700; cursor: pointer;
+      transition: transform .2s;
+    }
+    .btn-gold { background: linear-gradient(180deg, #ffe27a, #e5a922); color: #1b1202; box-shadow: 0 8px 25px rgba(229,169,34,.4); }
+    .btn-coral { background: linear-gradient(180deg, #ff9978, #e0533c); color: #fff; box-shadow: 0 8px 25px rgba(224,83,60,.4); }
+    .btn-main:hover { transform: translateY(-2px) scale(1.03); }
+    .menu-sub { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+    .btn-pill {
+      padding: 10px 20px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35);
+      background: rgba(15,28,58,.7); color: #fff; font-size: 14px; cursor: pointer;
+    }
+    .menu-link-note {
+      margin-top: 6px; padding: 6px 16px; border-radius: 999px;
+      background: rgba(8, 22, 42, .75); border: 1px solid rgba(120, 220, 180, .35);
+      font-size: 13px; color: #b9f6d8;
+    }
+
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 95; background: rgba(4, 9, 22, .82);
+      display: none; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-box {
+      max-width: 640px; width: 100%; background: linear-gradient(180deg, #163769, #0c1f40);
+      border: 1px solid rgba(170, 215, 255, .45); border-radius: 22px; padding: 26px; text-align: center;
+    }
+    .modal-box h2 { margin-bottom: 14px; color: #ffe38e; }
+    .modal-box p { font-size: 14px; line-height: 1.55; color: #e3efff; margin-bottom: 18px; }
+
+    #stage {
+      position: relative; width: 100vw; height: 100vh;
+      background: url('/Elka.jpg') center/cover no-repeat;
+      overflow: hidden;
+    }
+
+    #garlandsSvg {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 6;
+    }
+
+    #topStar {
+      position: absolute;
+      left: 39.6%;
+      top: 3.8%;
+      transform: translate(-50%, -50%);
+      width: clamp(64px, 5.8vw, 98px);
+      height: clamp(64px, 5.8vw, 98px);
+      z-index: 15;
+      pointer-events: none;
+      animation: starGlow 2.2s ease-in-out infinite;
+    }
+    @keyframes starGlow {
+      0%, 100% {
+        transform: translate(-50%, -50%) scale(0.95);
+        filter: drop-shadow(0 0 12px rgba(255, 232, 130, .9)) drop-shadow(0 0 28px rgba(255, 185, 45, .7));
+        opacity: 0.92;
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(1.1);
+        filter: drop-shadow(0 0 24px rgba(255, 250, 210, 1)) drop-shadow(0 0 52px rgba(255, 205, 65, .95));
+        opacity: 1;
+      }
+    }
+    body.editing #topStar { pointer-events: auto; cursor: grab; outline: 2px dashed #ffe078; border-radius: 50%; }
+
+    .ny-badge {
+      position: absolute; top: 4.5%; right: 6.5%; text-align: center; pointer-events: none;
+      filter: drop-shadow(0 6px 20px rgba(0, 0, 0, .75)); z-index: 15;
+    }
+    .ny-script {
+      font-family: 'Alex Brush', 'Great Vibes', cursive;
+      font-size: clamp(46px, 5vw, 86px);
+      background: linear-gradient(180deg, #fffbe0 0%, #f7d060 55%, #c98b18 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      line-height: 0.95;
+      padding-right: 6px;
+    }
+    .ny-year {
+      font-family: 'Montserrat', sans-serif;
+      font-size: clamp(38px, 4.1vw, 70px);
+      font-weight: 800;
+      letter-spacing: 4px;
+      background: linear-gradient(180deg, #fff9db 0%, #f2c048 60%, #ad7212 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+
+    .qr-card {
+      position: absolute; right: 5.5%; bottom: 5.5%; width: clamp(210px, 16.5vw, 280px);
+      padding: 16px 16px 14px; border-radius: 22px;
+      background: linear-gradient(180deg, rgba(22, 62, 118, .86), rgba(11, 34, 72, .92));
+      border: 2px solid rgba(154, 206, 255, .6);
+      box-shadow: 0 14px 35px rgba(0,0,0,.55); text-align: center; z-index: 20;
+    }
+    #qrcode { background: #fff; padding: 10px; border-radius: 14px; display: inline-block; margin-bottom: 10px; }
+    #qrcode img, #qrcode canvas { width: 100% !important; height: auto !important; display: block; }
+    .qr-title { font-size: 16px; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .qr-sub { font-size: 11px; color: #cfe4ff; line-height: 1.3; margin-bottom: 10px; }
+    .qr-counter {
+      display: inline-block; padding: 4px 14px; border-radius: 999px;
+      background: rgba(6, 17, 38, .8); border: 1px solid rgba(255,255,255,.25);
+      font-size: 12px; font-weight: 700; color: #ffe08a;
+    }
+
+    #cornerMenuBtn {
+      position: absolute; left: 22px; bottom: 22px; z-index: 30;
+      padding: 10px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,.3);
+      background: rgba(10, 20, 44, .65); backdrop-filter: blur(6px);
+      color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+
+    .bauble {
+      position: absolute;
+      width: clamp(32px, 2.55vw, 44px);
+      height: clamp(32px, 2.55vw, 44px);
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      z-index: 10;
+      background: radial-gradient(circle at 30% 25%, #fff9d6 0%, #f5c64d 45%, #b87812 86%, #6e4305 100%);
+      border: 2px solid #ffe07d;
+      box-shadow:
+        0 0 12px rgba(255, 205, 65, .65),
+        0 5px 12px rgba(0, 0, 0, .7),
+        inset -3px -4px 6px rgba(65, 34, 0, .4),
+        inset 2px 2px 5px rgba(255, 252, 225, .8);
+      transition: transform .25s ease, box-shadow .25s ease;
+    }
+    .bauble::before {
+      content: '';
+      position: absolute;
+      top: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 8px;
+      height: 5px;
+      border-radius: 2px 2px 0 0;
+      background: linear-gradient(90deg, #9b6913, #ffe791, #9b6913);
+    }
+    .bauble.champagne {
+      background: radial-gradient(circle at 30% 25%, #ffffff 0%, #f7e7be 48%, #cfa042 88%, #85611b 100%);
+      border-color: #ffea9c;
+    }
+
+    body.editing .bauble { cursor: grab; outline: 2px dashed #ffe078; }
+
+    .bauble.has-video {
+      cursor: pointer;
+      border: 2.5px solid #ffe27a;
+      box-shadow: 0 0 22px rgba(255, 214, 92, .95), 0 6px 18px rgba(0, 0, 0, .75);
+    }
+    .bauble.has-video:hover { transform: translate(-50%, -50%) scale(1.18); z-index: 18; }
+    .bauble video {
+      width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;
+    }
+
+    #editBar {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 150;
+      display: none; gap: 10px; align-items: center; padding: 8px 14px; border-radius: 12px;
+      background: rgba(12, 22, 46, .92); border: 1px solid #ffd86b; font-size: 12px;
+    }
+
+    #zoomBackdrop { position: fixed; inset: 0; background: rgba(4, 10, 24, .55); z-index: 50; display: none; }
+    .bauble.zoomed {
+      position: fixed !important; left: 50% !important; top: 50% !important;
+      width: clamp(230px, 22vw, 340px) !important; height: clamp(230px, 22vw, 340px) !important;
+      transform: translate(-50%, -50%) !important; z-index: 60;
+      border: 5px solid #ffe07d;
+      box-shadow: 0 0 60px rgba(255, 215, 90, .95), 0 20px 50px rgba(0, 0, 0, .85);
+    }
+    .bauble.zoomed::before { display: none; }
+  </style>
+</head>
+<body>
+
+  <div id="startGate">
+    <button id="goBtn">Поехали!</button>
+    <div class="gate-hint">Включите звук, сейчас будет заставка</div>
+  </div>
+
+  <div id="introScreen">
+    <video id="introVideo" src="/intro.mp4" playsinline></video>
+    <button id="skipIntroBtn">Пропустить</button>
+  </div>
+
+  <div id="menuScreen">
+    <div class="menu-title">Живая ёлка</div>
+    <div class="menu-buttons">
+      <button class="btn-main btn-gold" id="continueBtn">Продолжить игру</button>
+      <button class="btn-main btn-coral" id="newGameBtn">Новая игра</button>
+    </div>
+    <div class="menu-sub">
+      <button class="btn-pill" id="howToPlayBtn">Как играть</button>
+      <button class="btn-pill" id="replayIntroBtn">Заставка</button>
+      <button class="btn-pill" id="treeControlBtn">Управление ёлкой</button>
+      <button class="btn-pill" id="fullscreenBtn">Полный экран</button>
+    </div>
+    <div class="menu-link-note" id="guestLinkNote">Гости открывают по QR-коду на экране ёлки</div>
+  </div>
+
+  <div class="modal-overlay" id="howToPlayModal">
+    <div class="modal-box">
+      <h2>Как играть</h2>
+      <p>
+        1. Гости сканируют QR-код на экране и снимают видео-кружок до 15 секунд со звуком.<br>
+        2. Кружок прилетает от QR-кода и занимает шар на ёлке.<br>
+        3. Нажмите на любой кружок на ёлке — он увеличится в 2–3 раза и включит звук. Повторный клик вернёт его на место.<br>
+        Горячие клавиши ведущего: <b>F</b> — полный экран, <b>M</b> — меню, <b>E</b> — подвинуть шары/звезду.
+      </p>
+      <button class="btn-pill" id="closeHowBtn">Понятно</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="treeControlModal">
+    <div class="modal-box">
+      <h2>Управление ёлкой</h2>
+      <p>Очистить все кружки и начать игру с нуля (требуется PIN 2027):</p>
+      <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
+        <button class="btn-main btn-coral" style="padding:12px 24px; font-size:15px;" id="modalClearBtn">Очистить ёлку</button>
+        <button class="btn-pill" id="closeControlBtn">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="editBar">
+    <span>Режим расстановки (E): перетаскивай шары или звезду (сохраняется само)</span>
+    <button class="btn-pill" id="copyCoordsBtn">Скопировать координаты</button>
+    <button class="btn-pill" id="resetCoordsBtn">Сбросить</button>
+  </div>
+
+  <div id="stage">
+    <svg id="garlandsSvg" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <defs>
+        <filter id="garlandGlow" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur stdDeviation="0.3" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <g id="garlandsGroup" filter="url(#garlandGlow)"></g>
+    </svg>
+
+    <svg id="topStar" viewBox="0 0 120 120">
+      <defs>
+        <radialGradient id="starGrad" cx="45%" cy="40%" r="60%">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="40%" stop-color="#ffe78f" />
+          <stop offset="100%" stop-color="#cf8a12" />
+        </radialGradient>
+      </defs>
+      <polygon
+        points="60,12 73,44 107,47 81,68 89,102 60,83 31,102 39,68 13,47 47,44"
+        fill="url(#starGrad)"
+        stroke="#fffbe0"
+        stroke-width="2"
+        stroke-linejoin="round"
+      />
+    </svg>
+
+    <div class="ny-badge">
+      <div class="ny-script">New Year</div>
+      <div class="ny-year">2027</div>
+    </div>
+
+    <div id="baublesLayer"></div>
+
+    <div class="qr-card" id="qrCard">
+      <div id="qrcode"></div>
+      <div class="qr-title">Повесь себя на ёлку!</div>
+      <div class="qr-sub">Наведи камеру телефона и запиши кружок до 15 сек</div>
+      <div class="qr-counter" id="counterBadge">0 из 30</div>
+    </div>
+
+    <button id="cornerMenuBtn">☰ Меню (M)</button>
+  </div>
+
+  <div id="zoomBackdrop"></div>
+
+  <script>
+    const socket = io();
+    const stageEl = document.getElementById('stage');
+    const startGate = document.getElementById('startGate');
+    const goBtn = document.getElementById('goBtn');
+    const introScreen = document.getElementById('introScreen');
+    const introVideo = document.getElementById('introVideo');
+    const skipIntroBtn = document.getElementById('skipIntroBtn');
+    const menuScreen = document.getElementById('menuScreen');
+    const baublesLayer = document.getElementById('baublesLayer');
+    const garlandsGroup = document.getElementById('garlandsGroup');
+    const counterBadge = document.getElementById('counterBadge');
+    const zoomBackdrop = document.getElementById('zoomBackdrop');
+    const qrCard = document.getElementById('qrCard');
+    const topStar = document.getElementById('topStar');
+    const editBar = document.getElementById('editBar');
+
+    const STORAGE_KEY = 'zhivaya_elka_layout_v2';
+
+    const DEFAULT_SLOTS = [
+      [36.3, 23.6], [42.4, 23.6],
+      [33.6, 31.6], [36.3, 37.7], [41.6, 38.2], [45.4, 30.6],
+      [30.2, 40.9], [33.8, 48.8], [39.5, 50.9], [45.3, 47.7], [47.9, 40],
+      [27.6, 52.6], [31.3, 58.9], [36.1, 61.6], [41.7, 62.5], [46.7, 59.3], [49.8, 51.4],
+      [25.7, 66.3], [29.8, 72.7], [35.1, 75], [41.2, 75.9], [47.9, 72.7], [52.3, 64.9],
+      [22, 79.9], [27.5, 86.5], [33.8, 88.9], [39.1, 90], [45.4, 88], [51.7, 84.7], [56, 77.5]
+    ];
+
+    let SLOTS = DEFAULT_SLOTS.map(p => [...p]);
+    let starPos = [39.6, 3.8];
+
+    const savedLayout = localStorage.getItem(STORAGE_KEY);
+    if (savedLayout) {
+      try {
+        const parsed = JSON.parse(savedLayout);
+        if (Array.isArray(parsed.slots) && parsed.slots.length === 30) SLOTS = parsed.slots;
+        if (Array.isArray(parsed.star) && parsed.star.length === 2) starPos = parsed.star;
+      } catch (e) {}
+    }
+
+    function saveLayout() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ slots: SLOTS, star: starPos }));
+    }
+
+    function renderGarlands() {
+      garlandsGroup.innerHTML = '';
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const rowGroups = [
+        SLOTS.slice(0, 2),
+        SLOTS.slice(2, 6),
+        SLOTS.slice(6, 11),
+        SLOTS.slice(11, 17),
+        SLOTS.slice(17, 23),
+        SLOTS.slice(23, 30)
+      ];
+      rowGroups.forEach((pts) => {
+        if (pts.length < 2) return;
+        const first = pts[0];
+        const last = pts[pts.length - 1];
+        const mid = pts[Math.floor(pts.length / 2)];
+        const path = document.createElementNS(svgNS, 'path');
+        path.setAttribute('d', `M ${first[0]} ${first[1]} Q ${mid[0]} ${mid[1] + 2.2} ${last[0]} ${last[1]}`);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'rgba(255, 228, 140, 0.65)');
+        path.setAttribute('stroke-width', '0.24');
+        garlandsGroup.appendChild(path);
+      });
+    }
+
+    let slotElements = [];
+    let zoomedEl = null;
+    let editMode = false;
+
+    const guestUrl = `${window.location.origin}/guest.html`;
+    document.getElementById('guestLinkNote').textContent = `Страница для гостей: ${guestUrl}`;
+    new QRCode(document.getElementById('qrcode'), { text: guestUrl, width: 180, height: 180 });
+
+    function makeDraggable(el, onMove) {
+      let dragging = false;
+      el.addEventListener('mousedown', (e) => {
+        if (!editMode) return;
+        e.stopPropagation();
+        dragging = true;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging || !editMode) return;
+        const rect = stageEl.getBoundingClientRect();
+        const x = +(((e.clientX - rect.left) / rect.width) * 100).toFixed(1);
+        const y = +(((e.clientY - rect.top) / rect.height) * 100).toFixed(1);
+        el.style.left = x + '%';
+        el.style.top = y + '%';
+        onMove(x, y);
+        renderGarlands();
+        saveLayout();
+      });
+      window.addEventListener('mouseup', () => { dragging = false; });
+    }
+
+    topStar.style.left = starPos[0] + '%';
+    topStar.style.top = starPos[1] + '%';
+    makeDraggable(topStar, (x, y) => { starPos = [x, y]; });
+
+    SLOTS.forEach(([x, y], idx) => {
+      const el = document.createElement('div');
+      el.className = 'bauble' + (idx % 2 === 1 ? ' champagne' : '');
+      el.style.left = x + '%';
+      el.style.top = y + '%';
+      makeDraggable(el, (nx, ny) => { SLOTS[idx] = [nx, ny]; });
+      baublesLayer.appendChild(el);
+      slotElements.push(el);
+    });
+    renderGarlands();
+
+    document.getElementById('copyCoordsBtn').onclick = () => {
+      const out = `star: [${starPos[0]}, ${starPos[1]}]\nSLOTS = ${JSON.stringify(SLOTS)}`;
+      navigator.clipboard?.writeText(out);
+      alert('Координаты скопированы!');
+    };
+
+    document.getElementById('resetCoordsBtn').onclick = () => {
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    };
+
+    function closeZoom() {
+      if (!zoomedEl) return;
+      const vid = zoomedEl.querySelector('video');
+      if (vid) vid.muted = true;
+      zoomedEl.classList.remove('zoomed');
+      zoomedEl = null;
+      zoomBackdrop.style.display = 'none';
+    }
+    zoomBackdrop.onclick = closeZoom;
+
+    function attachVideoToSlot(index, url, animateFromQR = false) {
+      const slot = slotElements[index];
+      if (!slot) return;
+      slot.classList.add('has-video');
+      slot.innerHTML = `<video src="${url}" autoplay loop muted playsinline></video>`;
+
+      slot.onclick = (e) => {
+        if (editMode) return;
+        e.stopPropagation();
+        const vid = slot.querySelector('video');
+        if (zoomedEl === slot) {
+          closeZoom();
+        } else {
+          closeZoom();
+          zoomedEl = slot;
+          slot.classList.add('zoomed');
+          zoomBackdrop.style.display = 'block';
+          if (vid) { vid.muted = false; vid.play(); }
+        }
+      };
+
+      if (animateFromQR) {
+        const qrRect = qrCard.getBoundingClientRect();
+        const slotRect = slot.getBoundingClientRect();
+        const dx = (qrRect.left + qrRect.width / 2) - (slotRect.left + slotRect.width / 2);
+        const dy = (qrRect.top + qrRect.height / 2) - (slotRect.top + slotRect.height / 2);
+        slot.animate([
+          { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1.8)`, opacity: 0.4 },
+          { transform: `translate(calc(-50% + ${dx * 0.4}px), calc(-50% + ${dy * 0.4 - 90}px)) scale(1.3)`, opacity: 1, offset: 0.55 },
+          { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }
+        ], { duration: 1100, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+      }
+    }
+
+    async function loadExisting() {
+      const res = await fetch('/api/circles');
+      const data = await res.json();
+      data.circles.slice(0, 30).forEach((c, idx) => attachVideoToSlot(idx, c.url, false));
+      counterBadge.textContent = `${Math.min(data.circles.length, 30)} из 30`;
+    }
+    loadExisting();
+
+    socket.on('new_circle', ({ item, total }) => {
+      if (total <= 30) {
+        attachVideoToSlot(total - 1, item.url, true);
+        counterBadge.textContent = `${total} из 30`;
+      }
+    });
+
+    socket.on('clear_circles', () => {
+      closeZoom();
+      slotElements.forEach(el => { el.classList.remove('has-video'); el.innerHTML = ''; el.onclick = null; });
+      counterBadge.textContent = '0 из 30';
+    });
+
+    function startIntroSequence() {
+      startGate.style.display = 'none';
+      menuScreen.style.display = 'none';
+      introScreen.style.display = 'flex';
+      skipIntroBtn.style.display = 'block';
+      introVideo.currentTime = 0;
+      introVideo.muted = false;
+      introVideo.play().catch(() => {
+        introVideo.muted = true;
+        introVideo.play();
+      });
+    }
+
+    function finishIntro() {
+      introVideo.pause();
+      skipIntroBtn.style.display = 'none';
+      introScreen.style.display = 'none';
+      menuScreen.style.display = 'flex';
+    }
+
+    goBtn.onclick = startIntroSequence;
+    introVideo.onended = finishIntro;
+    skipIntroBtn.onclick = finishIntro;
+
+    document.getElementById('continueBtn').onclick = () => { menuScreen.style.display = 'none'; };
+    document.getElementById('cornerMenuBtn').onclick = () => { closeZoom(); menuScreen.style.display = 'flex'; };
+    document.getElementById('replayIntroBtn').onclick = startIntroSequence;
+
+    async function clearTreeWithPin() {
+      const pin = prompt('Введите PIN-код админки (по умолчанию 2027):');
+      if (!pin) return;
+      const res = await fetch('/api/clear', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pin })
+      });
+      if (res.ok) {
+        document.getElementById('treeControlModal').style.display = 'none';
+        menuScreen.style.display = 'none';
+      } else {
+        alert('Неверный PIN');
+      }
+    }
+
+    document.getElementById('newGameBtn').onclick = clearTreeWithPin;
+    document.getElementById('modalClearBtn').onclick = clearTreeWithPin;
+
+    document.getElementById('howToPlayBtn').onclick = () => {
+      document.getElementById('howToPlayModal').style.display = 'flex';
+    };
+    document.getElementById('closeHowBtn').onclick = () => {
+      document.getElementById('howToPlayModal').style.display = 'none';
+    };
+    document.getElementById('treeControlBtn').onclick = () => {
+      document.getElementById('treeControlModal').style.display = 'flex';
+    };
+    document.getElementById('closeControlBtn').onclick = () => {
+      document.getElementById('treeControlModal').style.display = 'none';
+    };
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+      else document.exitFullscreen();
+    }
+    document.getElementById('fullscreenBtn').onclick = toggleFullscreen;
+
+    window.addEventListener('keydown', (e) => {
+      const k = e.key.toLowerCase();
+      if (k === 'f') toggleFullscreen();
+      if (k === 'e') {
+        editMode = !editMode;
+        document.body.classList.toggle('editing', editMode);
+        editBar.style.display = editMode ? 'flex' : 'none';
+      }
+      if (k === 'm') {
+        closeZoom();
+        if (introScreen.style.display !== 'flex' && startGate.style.display !== 'flex') {
+          menuScreen.style.display = (menuScreen.style.display === 'none') ? 'flex' : 'none';
+        }
+      }
+      if (e.key === 'Escape') closeZoom();
+    });
+  </script>
+</body>
+</html>
